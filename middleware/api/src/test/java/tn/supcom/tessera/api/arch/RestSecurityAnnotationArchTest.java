@@ -42,18 +42,17 @@ public class RestSecurityAnnotationArchTest {
             new ArchCondition<>("declare @RolesAllowed, @PermitAll or @DenyAll") {
                 @Override
                 public void check(JavaMethod method, ConditionEvents events) {
-                    boolean secured = false;
+                    int policies = 0;
                     for (String ac : ACCESS_CONTROL_ANNOTATIONS) {
                         if (method.isAnnotatedWith(ac)) {
-                            secured = true;
-                            break;
+                            policies++;
                         }
                     }
-                    if (!secured) {
+                    if (policies != 1) {
                         events.add(SimpleConditionEvent.violated(
                                 method,
                                 "REST method " + method.getFullName()
-                                        + " has no access-control annotation (SEC-AZ-01)"));
+                                        + " must declare exactly one access-control annotation (SEC-AZ-01)"));
                     }
                 }
             };

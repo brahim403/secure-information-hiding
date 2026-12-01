@@ -45,11 +45,11 @@ if [[ "$ENV" == "prod" && -f "$PROPS/admin-host-$ENV.properties" ]]; then
 fi
 
 echo ">>> [$ENV] deploying artifacts"
-API_WAR="$ROOT/backend/api/target/tessera-api.war"
-[[ -f "$API_WAR" ]] || { echo "build first: JAVA_HOME=... mvn -pl backend/api -am package" >&2; exit 1; }
+API_WAR="$ROOT/middleware/api/target/tessera-api.war"
+[[ -f "$API_WAR" ]] || { echo "build first: JAVA_HOME=... mvn -pl middleware/api -am package" >&2; exit 1; }
 cli_cmd "deploy --force $API_WAR"
 # IAM war (optional second host):
-# cli_cmd "deploy --force $ROOT/backend/iam/target/iam-1.0.war"
+# cli_cmd "deploy --force $ROOT/middleware/iam/target/iam-1.0.war"
 
 echo ">>> [$ENV] done. Reload if the CLI reported reload-required:"
 echo "    $CLI --connect --controller=$CONTROLLER --command=:reload"

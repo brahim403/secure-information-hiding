@@ -17,6 +17,7 @@ import java.util.Optional;
  */
 public final class PasetoV4Public {
 
+    private static final int MAX_TOKEN_LENGTH = 4096;
     private static final String HEADER = "v4.public.";
     private static final byte[] HEADER_BYTES = HEADER.getBytes(StandardCharsets.UTF_8);
     private static final byte[] EMPTY = new byte[0];
@@ -40,7 +41,7 @@ public final class PasetoV4Public {
 
     /** Returns the verified payload bytes, or empty if the token is invalid. */
     public static Optional<byte[]> verify(String token, PublicKey publicKey) {
-        if (!token.startsWith(HEADER)) {
+        if (token == null || token.length() > MAX_TOKEN_LENGTH || !token.startsWith(HEADER)) {
             return Optional.empty();
         }
         String rest = token.substring(HEADER.length());
@@ -53,7 +54,8 @@ public final class PasetoV4Public {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
-        if (body.length < 64) {
+        if (body.length <= 64 || !B64.encodeToString(body).equals(parts[0])
+                || (parts.length == 2 && (footer.length == 0 || !B64.encodeToString(footer).equals(parts[1])))) {
             return Optional.empty();
         }
         byte[] payload = Arrays.copyOfRange(body, 0, body.length - 64);

@@ -168,7 +168,7 @@ La sécurité est spécifiée **avant** le code, avec **une seule approche** d'i
 
 ```
 docs/          cahier des charges et recueil des besoins (PDF, sources LaTeX)
-backend/       API Jakarta EE 11 (WildFly 42, Java 25)
+middleware/       API Jakarta EE 11 (WildFly 42, Java 25)
 frontend/      PWA/SPA et application de scan
 hiding-engine/ moteur de marquage d'images (filigrane, empreinte, sceau)
 infra/         déploiement (Docker), durcissement

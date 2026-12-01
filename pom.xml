@@ -19,9 +19,9 @@
 
     <modules>
         <module>hiding-engine</module>
-        <module>backend/proof</module>
-        <module>backend/iam</module>
-        <module>backend/api</module>
+        <module>middleware/proof</module>
+        <module>middleware/iam</module>
+        <module>middleware/api</module>
         <module>tests</module>
     </modules>
 

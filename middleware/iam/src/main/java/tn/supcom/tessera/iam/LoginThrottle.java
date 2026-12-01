@@ -36,7 +36,7 @@ public final class LoginThrottle {
 
     public synchronized void recordFailure(String key) {
         State s = states.getOrDefault(key, new State(0, 0));
-        int failures = s.failures() + 1;
+        int failures = Math.min(s.failures() + 1, THRESHOLD + 5);
         long lockedUntil = 0;
         if (failures >= THRESHOLD) {
             long delay = Math.min(BASE_LOCK_MS << (failures - THRESHOLD), MAX_LOCK_MS);

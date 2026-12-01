@@ -15,7 +15,7 @@
 ```
 export JAVA_HOME=/chemin/vers/jdk-25
 mvn -B verify                      # compile + tests (dont le test d'archi REST)
-# produit backend/api/target/tessera-api.war
+# produit middleware/api/target/tessera-api.war
 ```
 
 ## 3. Configuration de l'hôte + déploiement

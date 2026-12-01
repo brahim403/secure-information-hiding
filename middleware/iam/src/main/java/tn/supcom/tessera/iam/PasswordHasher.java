@@ -7,21 +7,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
 
-/**
- * Double hashing (SEC-IA-01, AC-06):
- * <ul>
- *   <li><b>client</b>: SHA3-224 over {@code username:password@static-salt} (reference
- *       implementation; in production this runs in the browser so the raw password
- *       never reaches the server);</li>
- *   <li><b>server</b>: Argon2id over the client hash with a unique 16-byte salt,
- *       m = 19 MiB, t = 2, p = 1.</li>
- * </ul>
- * Verification is constant-time and {@link #dummyVerify} equalises timing for
- * unknown accounts so account existence cannot be inferred.
- */
+/** Argon2id storage for the browser-derived credential. */
 public final class PasswordHasher {
 
     public static final int MEMORY_KIB = 19_456; // 19 MiB
@@ -29,6 +19,8 @@ public final class PasswordHasher {
     public static final int PARALLELISM = 1;
     public static final int HASH_LENGTH = 32;
     private static final int SALT_LENGTH = 16;
+    private static final String PHC_PREFIX = "$argon2id$v=19$m=" + MEMORY_KIB
+            + ",t=" + ITERATIONS + ",p=" + PARALLELISM + "$";
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Base64.Encoder B64 = Base64.getEncoder().withoutPadding();
@@ -38,42 +30,75 @@ public final class PasswordHasher {
     private PasswordHasher() {
     }
 
-    /** Client-side pre-hash (reference). */
-    public static String clientPreHash(String username, String password, String staticSalt) {
-        try {
-            byte[] d = MessageDigest.getInstance("SHA3-224")
-                    .digest((username + ":" + password + "@" + staticSalt).getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(d);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+    public static boolean isClientHash(String value) {
+        return value != null && value.length() == 56 && value.matches("[0-9a-f]{56}");
     }
 
-    /** Argon2id hash in PHC-like string form (store this). */
+    /** Argon2id hash in PHC string form. */
     public static String hash(String clientHashHex) {
+        if (!isClientHash(clientHashHex)) {
+            throw new IllegalArgumentException("invalid client hash");
+        }
         byte[] salt = new byte[SALT_LENGTH];
         RANDOM.nextBytes(salt);
-        byte[] raw = argon2(Argon2Parameters.ARGON2_id, clientHashHex.getBytes(StandardCharsets.UTF_8), salt);
-        return "$argon2id$v=19$m=" + MEMORY_KIB + ",t=" + ITERATIONS + ",p=" + PARALLELISM
-                + "$" + B64.encodeToString(salt) + "$" + B64.encodeToString(raw);
+        byte[] input = HexFormat.of().parseHex(clientHashHex);
+        byte[] raw = null;
+        try {
+            raw = argon2(Argon2Parameters.ARGON2_id, input, salt);
+            return PHC_PREFIX + B64.encodeToString(salt) + "$" + B64.encodeToString(raw);
+        } finally {
+            Arrays.fill(input, (byte) 0);
+            if (raw != null) {
+                Arrays.fill(raw, (byte) 0);
+            }
+        }
     }
 
     public static boolean verify(String clientHashHex, String stored) {
-        String[] parts = stored.split("\\$");
-        // ["", "argon2id", "v=19", "m=..,t=..,p=..", salt, hash]
-        if (parts.length != 6) {
+        if (!isClientHash(clientHashHex)) {
             return false;
         }
-        byte[] salt = B64D.decode(parts[4]);
-        byte[] expected = B64D.decode(parts[5]);
-        byte[] actual = argon2(Argon2Parameters.ARGON2_id,
-                clientHashHex.getBytes(StandardCharsets.UTF_8), salt);
-        return MessageDigest.isEqual(expected, actual);
+        if (stored == null || stored.length() != PHC_PREFIX.length() + 22 + 1 + 43
+                || !stored.startsWith(PHC_PREFIX) || stored.charAt(PHC_PREFIX.length() + 22) != '$') {
+            return false;
+        }
+        String saltText = stored.substring(PHC_PREFIX.length(), PHC_PREFIX.length() + 22);
+        String hashText = stored.substring(PHC_PREFIX.length() + 23);
+        byte[] expected;
+        byte[] salt;
+        try {
+            salt = B64D.decode(saltText);
+            expected = B64D.decode(hashText);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+        byte[] input = HexFormat.of().parseHex(clientHashHex);
+        byte[] actual = null;
+        try {
+            if (!B64.encodeToString(salt).equals(saltText) || !B64.encodeToString(expected).equals(hashText)) {
+                return false;
+            }
+            actual = argon2(Argon2Parameters.ARGON2_id, input, salt);
+            return MessageDigest.isEqual(expected, actual);
+        } finally {
+            Arrays.fill(input, (byte) 0);
+            Arrays.fill(expected, (byte) 0);
+            if (actual != null) {
+                Arrays.fill(actual, (byte) 0);
+            }
+        }
     }
 
-    /** Runs an Argon2id pass to equalise timing when the account does not exist. */
     public static void dummyVerify(String clientHashHex) {
-        argon2(Argon2Parameters.ARGON2_id, clientHashHex.getBytes(StandardCharsets.UTF_8), DUMMY_SALT);
+        if (!isClientHash(clientHashHex)) {
+            return;
+        }
+        byte[] input = HexFormat.of().parseHex(clientHashHex);
+        try {
+            Arrays.fill(argon2(Argon2Parameters.ARGON2_id, input, DUMMY_SALT), (byte) 0);
+        } finally {
+            Arrays.fill(input, (byte) 0);
+        }
     }
 
     /** Exposed for the i/d/id benchmark; {@code type} = Argon2Parameters.ARGON2_i/_d/_id. */

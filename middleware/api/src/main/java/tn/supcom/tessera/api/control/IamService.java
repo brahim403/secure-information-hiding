@@ -4,6 +4,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonReader;
 import tn.supcom.tessera.iam.LoginThrottle;
 import tn.supcom.tessera.iam.PasswordHasher;
 import tn.supcom.tessera.iam.Pkce;
@@ -12,10 +13,12 @@ import tn.supcom.tessera.iam.SigningKeyRing;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 /**
  * Identity service: authenticates users (PKCE + Argon2id), issues short-lived
@@ -28,9 +31,13 @@ public class IamService {
 
     public static final String STATIC_SALT = "tessera-client-salt";
     private static final long ACCESS_TTL_SECONDS = 300;
+    private static final String ISSUER = "tessera-iam";
+    private static final String AUDIENCE = "tessera-api";
+    private static final Set<String> ROLES = Set.of("BUYER", "ORGANIZER", "AGENT", "AUDITOR", "ADMIN");
 
     private final SigningKeyRing keyRing = new SigningKeyRing();
     private final RefreshTokenService refreshTokens = new RefreshTokenService();
+    private final Semaphore passwordOperations = new Semaphore(2);
     private final LoginThrottle throttle = new LoginThrottle();
     private final Map<String, User> users = new ConcurrentHashMap<>();
 
@@ -45,18 +52,25 @@ public class IamService {
 
     @PostConstruct
     void seedDemoUsers() {
-        addUser("organizer-1", "Passw0rd!ChangeMe", "ORGANIZER");
-        addUser("agent-1", "Passw0rd!ChangeMe", "AGENT");
+        if (Boolean.getBoolean("tessera.demo.enabled")) {
+            addDemoUser("organizer-1", "TESSERA_DEMO_ORGANIZER_PREHASH", "ORGANIZER");
+            addDemoUser("agent-1", "TESSERA_DEMO_AGENT_PREHASH", "AGENT");
+        }
     }
 
-    private void addUser(String username, String password, String role) {
-        String clientHash = PasswordHasher.clientPreHash(username, password, STATIC_SALT);
-        users.put(username, new User(username, PasswordHasher.hash(clientHash), role));
+    private void addDemoUser(String username, String variable, String role) {
+        String clientHash = System.getenv(variable);
+        if (clientHash != null) {
+            users.put(username, new User(username, PasswordHasher.hash(clientHash), role));
+        }
     }
 
-    /** OAuth 2.1 + PKCE token issuance. Throws {@link SecurityException} on any failure (uniform). */
+    /** Prototype authentication. The verifier check does not implement the authorization code grant. */
     public AuthResult authenticate(String username, String clientHash, String verifier, String challenge) {
-        if (!Pkce.verify(verifier, challenge)) {
+        if (!Boolean.getBoolean("tessera.demo.enabled")
+                || username == null || !username.matches("[a-z0-9][a-z0-9-]{2,63}")
+                || !PasswordHasher.isClientHash(clientHash)
+                || !Pkce.verify(verifier, challenge)) {
             throw new SecurityException("invalid PKCE");
         }
         if (throttle.isLocked(username)) {
@@ -76,8 +90,9 @@ public class IamService {
         }
         throttle.reset(username);
 
-        long exp = Instant.now().getEpochSecond() + ACCESS_TTL_SECONDS;
-        String payload = "{\"sub\":\"" + username + "\",\"role\":\"" + user.role() + "\",\"exp\":" + exp + "}";
+        String exp = Instant.now().plusSeconds(ACCESS_TTL_SECONDS).toString();
+        String payload = Json.createObjectBuilder().add("sub", username)
+                .add("role", user.role()).add("exp", exp).add("iss", ISSUER).add("aud", AUDIENCE).build().toString();
         String accessToken = tn.supcom.tessera.iam.PasetoV4Public.sign(
                 payload.getBytes(StandardCharsets.UTF_8), keyRing.current().getPrivate(), new byte[0]);
         RefreshTokenService.Issued refresh = refreshTokens.issueNewFamily(username);

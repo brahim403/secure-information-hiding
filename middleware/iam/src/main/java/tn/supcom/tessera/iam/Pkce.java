@@ -38,6 +38,10 @@ public final class Pkce {
 
     /** Constant-time check that the verifier matches the stored challenge. */
     public static boolean verify(String verifier, String challenge) {
+        if (verifier == null || verifier.length() > 128 || !verifier.matches("[A-Za-z0-9._~-]{43,128}")
+                || challenge == null || challenge.length() != 43 || !challenge.matches("[A-Za-z0-9_-]{43}")) {
+            return false;
+        }
         byte[] expected = challengeFor(verifier).getBytes(StandardCharsets.US_ASCII);
         byte[] actual = challenge.getBytes(StandardCharsets.US_ASCII);
         return MessageDigest.isEqual(expected, actual);

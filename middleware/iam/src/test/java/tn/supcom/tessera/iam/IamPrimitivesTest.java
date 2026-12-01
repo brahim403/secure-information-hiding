@@ -25,17 +25,25 @@ class IamPrimitivesTest {
         String challenge = Pkce.challengeFor(verifier);
         assertTrue(Pkce.verify(verifier, challenge));
         assertFalse(Pkce.verify(Pkce.createVerifier(), challenge));
+        assertFalse(Pkce.verify(null, challenge));
+        assertFalse(Pkce.verify(verifier, challenge + "="));
     }
 
     // ---- Double hashing: SHA3-224 + Argon2id --------------------------------
 
     @Test
     void password_hash_verifies_and_rejects_wrong_password() {
-        String ch = PasswordHasher.clientPreHash("buyer-1", "correct horse battery", "tessera-salt");
+        String ch = "1".repeat(56);
         String stored = PasswordHasher.hash(ch);
         assertTrue(PasswordHasher.verify(ch, stored));
-        String wrong = PasswordHasher.clientPreHash("buyer-1", "wrong password", "tessera-salt");
+        String wrong = "2".repeat(56);
         assertFalse(PasswordHasher.verify(wrong, stored));
+        assertFalse(PasswordHasher.verify(null, stored));
+        assertFalse(PasswordHasher.verify(ch, null));
+        assertFalse(PasswordHasher.verify(ch, stored.replace("m=19456", "m=99999")));
+        assertFalse(PasswordHasher.verify(ch, stored.substring(0, stored.length() - 1) + "!"));
+        assertNotEquals(stored, PasswordHasher.hash(ch));
+        assertThrows(IllegalArgumentException.class, () -> PasswordHasher.hash("A".repeat(56)));
     }
 
     @Test

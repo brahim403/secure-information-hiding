@@ -16,6 +16,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.ext.Provider;
 import tn.supcom.tessera.api.control.IamService;
 
+import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Method;
 import java.security.Principal;
 import java.util.Arrays;
@@ -40,26 +41,32 @@ public class AccessControlFilter implements ContainerRequestFilter {
     @Override
     public void filter(ContainerRequestContext ctx) {
         Method method = resourceInfo.getResourceMethod();
-        if (method == null || method.isAnnotationPresent(PermitAll.class)) {
+        if (method == null) {
+            deny(ctx);
             return;
         }
-        if (method.isAnnotationPresent(DenyAll.class)) {
-            ctx.abortWith(Response.status(Response.Status.FORBIDDEN).build());
+        Class<?> resource = resourceInfo.getResourceClass();
+        int methodPolicies = policyCount(method);
+        if (methodPolicies > 1 || policyCount(resource) > 1) {
+            deny(ctx);
             return;
         }
-        RolesAllowed rolesAllowed = method.getAnnotation(RolesAllowed.class);
-        if (rolesAllowed == null) {
-            rolesAllowed = resourceInfo.getResourceClass().getAnnotation(RolesAllowed.class);
+        AnnotatedElement policy = methodPolicies == 1 ? method : resource;
+        if (policy.isAnnotationPresent(PermitAll.class)) {
+            return;
         }
-        if (rolesAllowed == null) {
-            return; // no constraint declared (the architecture test prevents this in practice)
+        RolesAllowed rolesAllowed = policy.getAnnotation(RolesAllowed.class);
+        if (rolesAllowed == null || rolesAllowed.value().length == 0) {
+            deny(ctx);
+            return;
         }
 
         String token = bearerToken(ctx);
         Optional<IamService.Principal> principal =
                 token == null ? Optional.empty() : iamService.validate(token);
         if (principal.isEmpty()) {
-            ctx.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
+            ctx.abortWith(Response.status(Response.Status.UNAUTHORIZED)
+                    .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer").build());
             return;
         }
         String role = principal.get().role();
@@ -68,6 +75,16 @@ public class AccessControlFilter implements ContainerRequestFilter {
             return;
         }
         ctx.setSecurityContext(securityContext(principal.get(), ctx.getUriInfo().getRequestUri().getScheme()));
+    }
+
+    private static int policyCount(AnnotatedElement element) {
+        return (element.isAnnotationPresent(PermitAll.class) ? 1 : 0)
+                + (element.isAnnotationPresent(DenyAll.class) ? 1 : 0)
+                + (element.isAnnotationPresent(RolesAllowed.class) ? 1 : 0);
+    }
+
+    private static void deny(ContainerRequestContext ctx) {
+        ctx.abortWith(Response.status(Response.Status.FORBIDDEN).build());
     }
 
     private static String bearerToken(ContainerRequestContext ctx) {
