@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_1.xsd"
+         version="6.1">
+
+    <!--
+      Quiet error pages for anything raised BEFORE JAX-RS (Undertow default pages:
+      unmatched paths, request-size limits, etc.). JAX-RS responses carry their own
+      committed problem+json body, so these pages do not override them.
+    -->
+    <error-page><error-code>400</error-code><location>/error.html</location></error-page>
+    <error-page><error-code>401</error-code><location>/error.html</location></error-page>
+    <error-page><error-code>403</error-code><location>/error.html</location></error-page>
+    <error-page><error-code>404</error-code><location>/error.html</location></error-page>
+    <error-page><error-code>405</error-code><location>/error.html</location></error-page>
+    <error-page><error-code>413</error-code><location>/error.html</location></error-page>
+    <error-page><error-code>415</error-code><location>/error.html</location></error-page>
+    <error-page><error-code>500</error-code><location>/error.html</location></error-page>
+    <error-page><exception-type>java.lang.Throwable</exception-type><location>/error.html</location></error-page>
+
+</web-app>

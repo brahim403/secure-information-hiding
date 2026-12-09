@@ -49,8 +49,9 @@ public class TokenResource {
                     .cookie(refreshCookie)
                     .build();
         } catch (SecurityException e) {
-            // Uniform failure: no distinction between unknown user and bad password.
-            return Response.status(Response.Status.UNAUTHORIZED).build();
+            // Uniform 401 (problem+json + WWW-Authenticate) via the global mapper;
+            // no distinction between unknown user, bad password or throttling.
+            throw new jakarta.ws.rs.NotAuthorizedException("Bearer");
         }
     }
 }

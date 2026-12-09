@@ -36,3 +36,31 @@ détournement (overlay, clickjacking). Mesures web appliquées/prévues : CSP
 `frame-ancestors 'none'`, `X-Frame-Options`, pas de script tiers, SRI. **À
 confirmer** : la consigne vise-t-elle autre chose (p. ex. attaques inter-apps au
 niveau OS) ?
+
+---
+
+## Étape 1 — Gestion des erreurs & hygiène des journaux
+
+**D-05 — Format d'erreur RFC 9457.** Toutes les erreurs REST →
+`application/problem+json` (`type/title/status/detail` + `correlationId` généré
+serveur). Le `detail` est **figé par code** (aucune spécificité) pour empêcher
+l'énumération. Mappers globaux : `ThrowableMapper` (500), `WebApplicationExceptionMapper`
+(404/405/406/413/415/401/403, `WWW-Authenticate: Bearer` sur 401),
+`ConstraintViolationMapper` (400), `ProcessingExceptionMapper`/`MalformedJsonMapper`
+(JSON illisible → 400).
+
+**D-06 — Filtre d'accès fail-closed.** Toute exception dans `AccessControlFilter`
+→ refus (403). Le 401 de `TokenResource` passe par le mapper global (uniforme).
+
+**D-07 — Pages d'erreur Undertow muettes.** `WEB-INF/web.xml` : `<error-page>` →
+`/error.html` générique pour les erreurs hors JAX-RS ; les réponses JAX-RS
+(problem+json, corps déjà commité) ne sont pas écrasées.
+
+**D-08 — Dépendance épinglée (test).** `org.eclipse.parsson:parsson:1.1.7` en
+scope **test** (implémentation JSON-P pour les tests unitaires ; WildFly la fournit
+à l'exécution).
+
+**Vérifié (étape 1)** : `mvn verify` → 41 tests verts sur Java 25 ; déployé sur
+WildFly 42 (offset 100, car 8080 occupé par MISP localement) ; **11 erreurs
+provoquées** en problem+json sans trace/SQL/chemin/classe ; énumération
+indistinguable (401 mauvais-mdp == 401 compte-inconnu) ; **0 secret** dans les logs.

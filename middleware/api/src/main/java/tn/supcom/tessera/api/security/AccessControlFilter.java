@@ -15,6 +15,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.ext.Provider;
 import tn.supcom.tessera.api.control.IamService;
+import tn.supcom.tessera.api.error.ProblemDetails;
 
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Method;
@@ -40,41 +41,46 @@ public class AccessControlFilter implements ContainerRequestFilter {
 
     @Override
     public void filter(ContainerRequestContext ctx) {
-        Method method = resourceInfo.getResourceMethod();
-        if (method == null) {
-            deny(ctx);
-            return;
-        }
-        Class<?> resource = resourceInfo.getResourceClass();
-        int methodPolicies = policyCount(method);
-        if (methodPolicies > 1 || policyCount(resource) > 1) {
-            deny(ctx);
-            return;
-        }
-        AnnotatedElement policy = methodPolicies == 1 ? method : resource;
-        if (policy.isAnnotationPresent(PermitAll.class)) {
-            return;
-        }
-        RolesAllowed rolesAllowed = policy.getAnnotation(RolesAllowed.class);
-        if (rolesAllowed == null || rolesAllowed.value().length == 0) {
-            deny(ctx);
-            return;
-        }
+        try {
+            Method method = resourceInfo.getResourceMethod();
+            if (method == null) {
+                deny(ctx);
+                return;
+            }
+            Class<?> resource = resourceInfo.getResourceClass();
+            int methodPolicies = policyCount(method);
+            if (methodPolicies > 1 || policyCount(resource) > 1) {
+                deny(ctx);
+                return;
+            }
+            AnnotatedElement policy = methodPolicies == 1 ? method : resource;
+            if (policy.isAnnotationPresent(PermitAll.class)) {
+                return;
+            }
+            RolesAllowed rolesAllowed = policy.getAnnotation(RolesAllowed.class);
+            if (rolesAllowed == null || rolesAllowed.value().length == 0) {
+                deny(ctx);
+                return;
+            }
 
-        String token = bearerToken(ctx);
-        Optional<IamService.Principal> principal =
-                token == null ? Optional.empty() : iamService.validate(token);
-        if (principal.isEmpty()) {
-            ctx.abortWith(Response.status(Response.Status.UNAUTHORIZED)
-                    .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer").build());
-            return;
+            String token = bearerToken(ctx);
+            Optional<IamService.Principal> principal =
+                    token == null ? Optional.empty() : iamService.validate(token);
+            if (principal.isEmpty()) {
+                ctx.abortWith(ProblemDetails.builder(401, ProblemDetails.newCorrelationId())
+                        .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer").build());
+                return;
+            }
+            String role = principal.get().role();
+            if (Arrays.stream(rolesAllowed.value()).noneMatch(role::equals)) {
+                deny(ctx);
+                return;
+            }
+            ctx.setSecurityContext(securityContext(principal.get(), ctx.getUriInfo().getRequestUri().getScheme()));
+        } catch (RuntimeException unexpected) {
+            // Fail-closed: any unexpected error in the access filter denies the request.
+            deny(ctx);
         }
-        String role = principal.get().role();
-        if (Arrays.stream(rolesAllowed.value()).noneMatch(role::equals)) {
-            ctx.abortWith(Response.status(Response.Status.FORBIDDEN).build());
-            return;
-        }
-        ctx.setSecurityContext(securityContext(principal.get(), ctx.getUriInfo().getRequestUri().getScheme()));
     }
 
     private static int policyCount(AnnotatedElement element) {
@@ -84,7 +90,7 @@ public class AccessControlFilter implements ContainerRequestFilter {
     }
 
     private static void deny(ContainerRequestContext ctx) {
-        ctx.abortWith(Response.status(Response.Status.FORBIDDEN).build());
+        ctx.abortWith(ProblemDetails.response(403));
     }
 
     private static String bearerToken(ContainerRequestContext ctx) {
