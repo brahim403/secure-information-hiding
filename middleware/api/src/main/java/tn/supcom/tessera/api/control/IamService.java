@@ -100,6 +100,7 @@ public class IamService {
     }
 
     /** Validates a PASETO access token and returns the caller principal, if valid and unexpired. */
+    // FIXME(#12): exp is written as an ISO string here but read as a number in validate() → ClassCastException → 403
     public Optional<Principal> validate(String accessToken) {
         return keyRing.verify(accessToken).flatMap(payload -> {
             JsonObject claims = Json.createReader(new ByteArrayInputStream(payload)).readObject();
