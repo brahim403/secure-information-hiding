@@ -90,7 +90,7 @@ public class IamService {
         }
         throttle.reset(username);
 
-        String exp = Instant.now().plusSeconds(ACCESS_TTL_SECONDS).toString();
+        long exp = Instant.now().plusSeconds(ACCESS_TTL_SECONDS).getEpochSecond(); // numeric, read by validate()
         String payload = Json.createObjectBuilder().add("sub", username)
                 .add("role", user.role()).add("exp", exp).add("iss", ISSUER).add("aud", AUDIENCE).build().toString();
         String accessToken = tn.supcom.tessera.iam.PasetoV4Public.sign(
@@ -100,7 +100,6 @@ public class IamService {
     }
 
     /** Validates a PASETO access token and returns the caller principal, if valid and unexpired. */
-    // FIXME(#12): exp is written as an ISO string here but read as a number in validate() → ClassCastException → 403
     public Optional<Principal> validate(String accessToken) {
         return keyRing.verify(accessToken).flatMap(payload -> {
             JsonObject claims = Json.createReader(new ByteArrayInputStream(payload)).readObject();
