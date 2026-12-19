@@ -14,14 +14,16 @@ public final class Ticket {
 
     private final String id;
     private final String ownerId;
+    private final String issuedBy;
     private final String kid;
     private final TicketClaims claims;
     private final byte[] signature;
     private final AtomicReference<TicketStatus> status = new AtomicReference<>(TicketStatus.ISSUED);
 
-    public Ticket(String id, String ownerId, String kid, TicketClaims claims, byte[] signature) {
+    public Ticket(String id, String ownerId, String issuedBy, String kid, TicketClaims claims, byte[] signature) {
         this.id = id;
         this.ownerId = ownerId;
+        this.issuedBy = issuedBy;
         this.kid = kid;
         this.claims = claims;
         this.signature = signature.clone();
@@ -38,6 +40,11 @@ public final class Ticket {
 
     public String ownerId() {
         return ownerId;
+    }
+
+    /** Organizer who issued the ticket (taken from the authenticated principal, not the request). */
+    public String issuedBy() {
+        return issuedBy;
     }
 
     public String kid() {

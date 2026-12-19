@@ -28,7 +28,7 @@ class TicketFlowTest {
         TicketRepository repo = new TicketRepository();
         issuance = new IssuanceService(repo);
         scan = new ScanService(repo);
-        return issuance.issue("buyer-1", "evt-42", "GATE-B", "A-12", "slot-1");
+        return issuance.issue("organizer-1", "buyer-1", "evt-42", "GATE-B", "A-12", "slot-1");
     }
 
     @Test

@@ -35,11 +35,11 @@ public class IssuanceService {
         this.repository = repository;
     }
 
-    public Ticket issue(String ownerId, String eventId, String gate, String seat, String slot) {
+    public Ticket issue(String organizerId, String ownerId, String eventId, String gate, String seat, String slot){
         String id = opaqueId();
         TicketClaims claims = new TicketClaims(id, eventId, gate, seat, slot, 1, KID);
         byte[] signature = Ed25519Signatures.sign(keyPair.getPrivate(), claims.canonicalBytes());
-        Ticket ticket = new Ticket(id, ownerId, KID, claims, signature);
+        Ticket ticket = new Ticket(id, ownerId, organizerId, KID, claims, signature);
         repository.save(ticket);
         return ticket;
     }
