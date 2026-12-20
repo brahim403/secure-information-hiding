@@ -1,10 +1,12 @@
 package tn.supcom.tessera.api;
 
 import org.junit.jupiter.api.Test;
+import tn.supcom.tessera.api.control.AssignmentRepository;
 import tn.supcom.tessera.api.control.IssuanceService;
 import tn.supcom.tessera.api.control.ScanService;
 import tn.supcom.tessera.api.control.TicketRepository;
 import tn.supcom.tessera.api.domain.AdmissionResult;
+import tn.supcom.tessera.api.domain.Assignment;
 import tn.supcom.tessera.api.domain.Ticket;
 import tn.supcom.tessera.api.domain.TicketStatus;
 import tn.supcom.tessera.proof.Ed25519Signatures;
@@ -21,13 +23,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Negative / attack tests for the ticketing core (AC-02, AC-04). */
 class TicketFlowTest {
 
+    private static final String AGENT = "agent-1";
+
     private IssuanceService issuance;
     private ScanService scan;
 
     private Ticket freshTicket() {
         TicketRepository repo = new TicketRepository();
         issuance = new IssuanceService(repo);
-        scan = new ScanService(repo);
+        AssignmentRepository assignments = new AssignmentRepository();
+        assignments.assign(AGENT, new Assignment("evt-42", "GATE-B"));
+        scan = new ScanService(repo, assignments);
         return issuance.issue("organizer-1", "buyer-1", "evt-42", "GATE-B", "A-12", "slot-1");
     }
 
@@ -38,12 +44,16 @@ class TicketFlowTest {
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger admitted = new AtomicInteger();
+        AtomicInteger alreadyUsed = new AtomicInteger();
         for (int i = 0; i < threads; i++) {
             pool.submit(() -> {
                 try {
                     start.await();
-                    if (scan.scan(ticket.id()) == AdmissionResult.ADMITTED) {
+                    AdmissionResult result = scan.scan(AGENT, ticket.id());
+                    if (result == AdmissionResult.ADMITTED) {
                         admitted.incrementAndGet();
+                    } else if (result == AdmissionResult.ALREADY_USED) {
+                        alreadyUsed.incrementAndGet();
                     }
                 } catch (InterruptedException ignored) {
                     Thread.currentThread().interrupt();
@@ -54,14 +64,15 @@ class TicketFlowTest {
         pool.shutdown();
         assertTrue(pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS));
         assertEquals(1, admitted.get(), "exactly one scan must be admitted");
+        assertEquals(threads - 1, alreadyUsed.get(), "every losing scan must report ALREADY_USED");
         assertEquals(TicketStatus.CONSUMED, ticket.status());
     }
 
     @Test
     void second_scan_is_denied() {
         Ticket ticket = freshTicket();
-        assertEquals(AdmissionResult.ADMITTED, scan.scan(ticket.id()));
-        assertEquals(AdmissionResult.DENIED, scan.scan(ticket.id()));
+        assertEquals(AdmissionResult.ADMITTED, scan.scan(AGENT, ticket.id()));
+        assertEquals(AdmissionResult.ALREADY_USED, scan.scan(AGENT, ticket.id()));
     }
 
     @Test
@@ -88,6 +99,6 @@ class TicketFlowTest {
     @Test
     void unknown_ticket_is_denied() {
         freshTicket();
-        assertEquals(AdmissionResult.DENIED, scan.scan("does-not-exist"));
+        assertEquals(AdmissionResult.UNKNOWN_TICKET, scan.scan(AGENT, "does-not-exist"));
     }
 }

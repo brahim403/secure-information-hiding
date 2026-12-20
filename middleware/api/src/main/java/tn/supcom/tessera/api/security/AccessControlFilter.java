@@ -82,11 +82,18 @@ public class AccessControlFilter implements ContainerRequestFilter {
             deny(ctx);
         }
     }
+    
+//{CHECKME}isAnnotationPresent() does not automatically inspect every possible annotation location. 
+// Check if theres is annotations coming from  parent classes.
 
-    private static int policyCount(AnnotatedElement element) {
-        return (element.isAnnotationPresent(PermitAll.class) ? 1 : 0)
-                + (element.isAnnotationPresent(DenyAll.class) ? 1 : 0)
-                + (element.isAnnotationPresent(RolesAllowed.class) ? 1 : 0);
+   private static int policyCount(AnnotatedElement element) {
+        int count = 0;
+
+        if (element.isAnnotationPresent(PermitAll.class)) count++;
+        if (element.isAnnotationPresent(DenyAll.class)) count++;
+        if (element.isAnnotationPresent(RolesAllowed.class)) count++;
+
+        return count;
     }
 
     private static void deny(ContainerRequestContext ctx) {

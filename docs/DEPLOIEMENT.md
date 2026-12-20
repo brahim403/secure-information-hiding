@@ -84,8 +84,9 @@ Déploiement via SSH depuis GitHub Actions, secrets dans GitHub Secrets. Job et
 ```
 curl -s -X POST https://api.your-domain.tld/app-context/api/v1/tickets \
   -H 'Content-Type: application/json' \
-  -d '{"ownerId":"u1","eventId":"evt","gate":"B","seat":"A1","slot":"s"}'
-# puis POST .../api/v1/scan/<id>  -> ADMITTED, puis DENIED
+  -d '{"ownerId":"buyer-1","eventId":"evt","gate":"B","seat":"A1","slot":"s"}'
+# affecter l'agent (jeton ORGANIZER) : PUT .../api/v1/assignments/agent-1  {"eventId":"evt","gate":"B"}
+# puis, avec le jeton de agent-1 : POST .../api/v1/scan/<id>  -> ADMITTED, puis ALREADY_USED
 ```
 
 ## 9. Mise à jour de WildFly

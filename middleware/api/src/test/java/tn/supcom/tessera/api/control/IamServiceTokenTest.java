@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Regression tests for FIXME(#12): every freshly issued access token was rejected.
+ * Regression tests: every freshly issued access token was rejected.
  *
  * authenticate() writes "exp" as an ISO-8601 string, validate() reads it with
  * getJsonNumber() -> ClassCastException -> AccessControlFilter's catch(RuntimeException)
