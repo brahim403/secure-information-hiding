@@ -21,7 +21,7 @@ public enum AdmissionResult {
             "Already used: this ticket was admitted before. Refuse entry and call a supervisor; "
                     + "it may be a copied ticket."),
     NOT_ASSIGNED(Alert.WARNING,
-            "You are not assigned to an event and gate. Ask an organizer to assign you, then scan again. "
+            "You are not assigned to an event and gate. Ask your supervisor to assign you, then scan again. "
                     + "The ticket was not used.");
 
     /** How urgent a scan result is, for the agent's screen and for the audit log level. */

@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Scan endpoint + assignment endpoint, wired together as in production:
- * the scanning agent is the authenticated caller, and organizers place agents.
+ * the scanning agent is the authenticated caller, and the admin places agents.
  */
 class ScanResourceTest {
 
@@ -79,7 +79,7 @@ class ScanResourceTest {
     }
 
     @Test
-    void organizer_assignment_enables_scanning_and_unassign_disables_it() {
+    void assignment_enables_scanning_and_unassign_disables_it() {
         Ticket ticket = ticket();
         scanResource.securityContext = loggedInAs("agent-1");
         assertEquals("NOT_ASSIGNED", scanResource.scan(ticket.id()).decision());
