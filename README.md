@@ -43,7 +43,7 @@ Un billet numérique classique (QR statique, PDF, capture d'écran) se copie, se
 5. **Personnalisation.** Filigrane, empreinte et sceau sont appliqués au visuel ; l'empreinte est enregistrée sous forme pseudonyme.
 6. **Téléchargement.** L'acheteur récupère son billet depuis son portefeuille authentifié, par un lien court-vécu.
 7. **Contrôle.** L'agent affecté scanne le QR ; le terminal transmet un jeton à l'API et ne décide jamais seul.
-8. **Décision.** Le serveur vérifie signature, événement, créneau, porte, statut, affectation et absence de consommation antérieure, puis consomme le billet de façon atomique.
+8. **Décision.** Le serveur vérifie signature, événement, créneau, porte, statut, affectation et absence de consommation antérieure, puis consomme le billet de façon atomique. Un refus ne consomme jamais le billet et donne un motif à l'agent (`WRONG_EVENT`, `WRONG_GATE`, `OUTSIDE_SLOT`, `INVALID_SIGNATURE`, `ALREADY_USED`) ; un code inconnu reçoit un simple `DENIED`.
 9. **Audit.** Tentatives répétées, transferts, refus et anomalies sont corrélés dans un journal à accès restreint.
 10. **Enquête.** Si une image circule hors plateforme, l'auditeur anti-fraude la soumet à l'analyse : filigrane, empreinte et sceau sont extraits et vérifiés ; la correspondance empreinte–affectation n'est levée que sous justification enregistrée. Si les marques sont illisibles, le résultat est **« non concluant »** : aucune attribution douteuse.
 

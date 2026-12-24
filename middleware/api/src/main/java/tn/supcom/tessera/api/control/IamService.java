@@ -55,6 +55,7 @@ public class IamService {
         if (Boolean.getBoolean("tessera.demo.enabled")) {
             addDemoUser("organizer-1", "TESSERA_DEMO_ORGANIZER_PREHASH", "ORGANIZER");
             addDemoUser("agent-1", "TESSERA_DEMO_AGENT_PREHASH", "AGENT");
+            addDemoUser("admin-1", "TESSERA_DEMO_ADMIN_PREHASH", "ADMIN");
         }
     }
 

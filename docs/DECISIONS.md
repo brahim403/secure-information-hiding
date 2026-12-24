@@ -64,3 +64,39 @@ scope **test** (implémentation JSON-P pour les tests unitaires ; WildFly la fou
 WildFly 42 (offset 100, car 8080 occupé par MISP localement) ; **11 erreurs
 provoquées** en problem+json sans trace/SQL/chemin/classe ; énumération
 indistinguable (401 mauvais-mdp == 401 compte-inconnu) ; **0 secret** dans les logs.
+
+---
+
+## Issue #3 — Scan contextuel
+
+**D-09 — Ordre des contrôles du scan.** Affectation de l'agent → billet connu →
+signature → événement → déjà utilisé → créneau → porte → consommation atomique.
+Seule la dernière étape consomme le billet. La signature est vérifiée avant de lire
+les claims, pour qu'un faussaire ne puisse pas réécrire l'événement. Un billet déjà
+utilisé donne `ALREADY_USED` même à la mauvaise porte (alerte fraude, pas simple
+redirection) ; un agent d'un autre événement reçoit toujours `WRONG_EVENT`.
+
+**D-10 — Motif de refus renvoyé à l'agent.** `WRONG_EVENT`, `WRONG_GATE`,
+`OUTSIDE_SLOT`, `INVALID_SIGNATURE`, `ALREADY_USED`, `NOT_ASSIGNED`, chacun avec un
+niveau d'alerte et un message d'action. Justification : l'agent est authentifié et
+doit pouvoir rediriger la personne. Un code inconnu reste un `DENIED` générique.
+SEC-AZ-03 demande un « motif générique » : **écart assumé**, tranché par l'issue #3.
+
+**D-11 — Clés des billets (`TicketKeys`).** L'émission signe avec la clé privée ; le
+scan n'utilise que la clé publique. Un test ArchUnit interdit tout autre appel à la
+clé privée. **Risque connu** : la paire est régénérée à chaque démarrage, donc un
+redémarrage rend invalides tous les billets émis avant. À remplacer par une clé
+persistante **avant toute démonstration**.
+
+**D-12 — Créneaux et heure.** Un `Event` associe chaque créneau à une fenêtre
+[début, fin) ; le champ `slot` du billet la référence. `ScanService` reçoit une
+`Clock` injectée (UTC réelle en production, heure fixe dans les tests). Événement ou
+créneau inconnu → `OUTSIDE_SLOT` (refus par défaut).
+
+**D-13 — Affectations gérées par l'administrateur, temporairement.** Tant qu'un
+événement n'a pas de propriétaire, un organisateur pourrait retirer les agents d'un
+autre (déni de service) : `PUT`/`DELETE /assignments` sont réservés à `ADMIN`.
+Retour à l'organisateur propriétaire dans l'issue de gestion des événements.
+
+**Vérifié (issue #3)** : `mvn -B -ntp verify` → 108 tests verts sur Java 25
+(tests écrits d'abord : 11 échecs attendus avant les contrôles, 0 après).
