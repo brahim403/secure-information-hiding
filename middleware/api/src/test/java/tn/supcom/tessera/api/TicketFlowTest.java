@@ -99,6 +99,6 @@ class TicketFlowTest {
     @Test
     void unknown_ticket_is_denied() {
         freshTicket();
-        assertEquals(AdmissionResult.UNKNOWN_TICKET, scan.scan(AGENT, "does-not-exist"));
+        assertEquals(AdmissionResult.DENIED, scan.scan(AGENT, "does-not-exist"));
     }
 }

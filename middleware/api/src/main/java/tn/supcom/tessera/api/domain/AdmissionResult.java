@@ -15,8 +15,8 @@ public enum AdmissionResult {
                     + "Send the holder to the gate printed on the ticket. The ticket was not used."),
     WRONG_EVENT(Alert.WARNING,
             "Wrong event: this ticket is for a different event. Refuse entry. The ticket was not used."),
-    UNKNOWN_TICKET(Alert.WARNING,
-            "Unknown ticket: this code matches no issued ticket. Refuse entry; it may be forged or mistyped."),
+    DENIED(Alert.WARNING,
+            "Refused: this code is not a valid ticket. Refuse entry; it may be forged or mistyped."),
     ALREADY_USED(Alert.CRITICAL,
             "Already used: this ticket was admitted before. Refuse entry and call a supervisor; "
                     + "it may be a copied ticket."),

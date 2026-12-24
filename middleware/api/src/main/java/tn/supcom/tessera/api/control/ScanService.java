@@ -22,7 +22,7 @@ import java.util.logging.Logger;
  * gate. Checks run in this order, and only the last one consumes the ticket:</p>
  * <ol>
  *   <li>agent has an assignment, else {@code NOT_ASSIGNED} (ticket not even looked up);</li>
- *   <li>ticket exists, else {@code UNKNOWN_TICKET};</li>
+ *   <li>ticket exists, else {@code DENIED} (generic: nothing is revealed about unknown codes);</li>
  *   <li>ticket is for the agent's event, else {@code WRONG_EVENT};</li>
  *   <li>ticket is not already used, else {@code ALREADY_USED} (flagged even at the wrong gate);</li>
  *   <li>ticket is for the agent's gate, else {@code WRONG_GATE};</li>
@@ -62,7 +62,7 @@ public class ScanService {
     private AdmissionResult decide(Assignment post, String ticketId) {
         Optional<Ticket> found = ticketId == null ? Optional.empty() : repository.find(ticketId);
         if (found.isEmpty()) {
-            return AdmissionResult.UNKNOWN_TICKET;
+            return AdmissionResult.DENIED;
         }
         Ticket ticket = found.get();
         TicketClaims claims = ticket.claims();

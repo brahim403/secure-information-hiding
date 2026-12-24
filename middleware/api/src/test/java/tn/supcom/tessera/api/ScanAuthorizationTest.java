@@ -167,17 +167,17 @@ class ScanAuthorizationTest {
     }
 
     @Test
-    void unknown_ticket_is_refused() {
+    void unknown_ticket_is_denied() {
         assignments.assign("agent-1", new Assignment("evt-42", "GATE-B"));
 
-        assertEquals(AdmissionResult.UNKNOWN_TICKET, scan.scan("agent-1", "does-not-exist"));
+        assertEquals(AdmissionResult.DENIED, scan.scan("agent-1", "does-not-exist"));
     }
 
     @Test
     void null_inputs_are_refused_without_exception() {
         assignments.assign("agent-1", new Assignment("evt-42", "GATE-B"));
 
-        assertEquals(AdmissionResult.UNKNOWN_TICKET, scan.scan("agent-1", null));
+        assertEquals(AdmissionResult.DENIED, scan.scan("agent-1", null));
         assertEquals(AdmissionResult.NOT_ASSIGNED, scan.scan(null, ticketForEvt42GateB().id()));
     }
 
