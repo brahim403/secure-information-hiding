@@ -39,7 +39,7 @@ class ScanResourceTest {
     void setUp() {
         TicketRepository tickets = new TicketRepository();
         assignments = new AssignmentRepository();
-        TicketKeys keys = new TicketKeys();
+        TicketKeys keys = TicketKeys.ephemeral();
         issuance = new IssuanceService(tickets, keys);
         EventRepository events = new EventRepository();
         events.save(new Event("evt-42", Map.of("slot-1", new Event.Slot(

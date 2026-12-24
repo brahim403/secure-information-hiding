@@ -11,6 +11,7 @@ import tn.supcom.tessera.proof.Ed25519Signatures;
 import tn.supcom.tessera.proof.TicketClaims;
 
 import java.time.Clock;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -111,14 +112,16 @@ public class ScanService {
 
     /**
      * True when the stored claims are exactly what the issuer signed: same ticket id,
-     * current key id, and a valid Ed25519 signature under the public key.
+     * a key id known to the key store (current or retired, #6), and a valid Ed25519
+     * signature under that key's public key. An unknown key id is never trusted.
      */
     private boolean isAuthentic(Ticket ticket) {
         TicketClaims claims = ticket.claims();
         return ticket.id().equals(claims.ticketId())
-                && keys.kid().equals(claims.kid())
-                && keys.kid().equals(ticket.kid())
-                && Ed25519Signatures.verify(keys.verificationKey(), claims.canonicalBytes(), ticket.signature());
+                && Objects.equals(claims.kid(), ticket.kid())
+                && keys.verificationKey(claims.kid())
+                        .map(key -> Ed25519Signatures.verify(key, claims.canonicalBytes(), ticket.signature()))
+                        .orElse(false);
     }
 
     private static void audit(String agentId, Assignment post, AdmissionResult result) {

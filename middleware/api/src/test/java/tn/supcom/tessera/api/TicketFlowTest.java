@@ -37,7 +37,7 @@ class TicketFlowTest {
 
     private Ticket freshTicket() {
         TicketRepository repo = new TicketRepository();
-        TicketKeys keys = new TicketKeys();
+        TicketKeys keys = TicketKeys.ephemeral();
         issuance = new IssuanceService(repo, keys);
         AssignmentRepository assignments = new AssignmentRepository();
         assignments.assign(AGENT, new Assignment("evt-42", "GATE-B"));
