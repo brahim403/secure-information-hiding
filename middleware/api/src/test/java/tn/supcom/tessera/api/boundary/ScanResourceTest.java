@@ -4,14 +4,21 @@ import jakarta.ws.rs.core.SecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tn.supcom.tessera.api.control.AssignmentRepository;
+import tn.supcom.tessera.api.control.EventRepository;
 import tn.supcom.tessera.api.control.IssuanceService;
 import tn.supcom.tessera.api.control.ScanService;
+import tn.supcom.tessera.api.control.TicketKeys;
 import tn.supcom.tessera.api.control.TicketRepository;
 import tn.supcom.tessera.api.domain.AdmissionResult;
 import tn.supcom.tessera.api.domain.Assignment;
+import tn.supcom.tessera.api.domain.Event;
 import tn.supcom.tessera.api.domain.Ticket;
 
 import java.security.Principal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,10 +39,15 @@ class ScanResourceTest {
     void setUp() {
         TicketRepository tickets = new TicketRepository();
         assignments = new AssignmentRepository();
-        issuance = new IssuanceService(tickets);
+        TicketKeys keys = new TicketKeys();
+        issuance = new IssuanceService(tickets, keys);
+        EventRepository events = new EventRepository();
+        events.save(new Event("evt-42", Map.of("slot-1", new Event.Slot(
+                Instant.parse("2026-06-01T17:00:00Z"), Instant.parse("2026-06-01T23:00:00Z")))));
+        Clock duringSlot = Clock.fixed(Instant.parse("2026-06-01T18:00:00Z"), ZoneOffset.UTC);
 
         scanResource = new ScanResource();
-        scanResource.scanService = new ScanService(tickets, assignments);
+        scanResource.scanService = new ScanService(tickets, assignments, events, keys, duringSlot);
 
         assignmentResource = new AssignmentResource();
         assignmentResource.assignments = assignments;

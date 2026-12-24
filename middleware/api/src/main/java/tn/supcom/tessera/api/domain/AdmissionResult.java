@@ -17,6 +17,12 @@ public enum AdmissionResult {
             "Wrong event: this ticket is for a different event. Refuse entry. The ticket was not used."),
     DENIED(Alert.WARNING,
             "Refused: this code is not a valid ticket. Refuse entry; it may be forged or mistyped."),
+    OUTSIDE_SLOT(Alert.NOTICE,
+            "Outside time slot: this ticket is not valid at this time. Refuse entry for now. "
+                    + "The ticket was not used."),
+    INVALID_SIGNATURE(Alert.CRITICAL,
+            "Invalid ticket: its data does not match the issuer's signature. Refuse entry and call a "
+                    + "supervisor; it may be forged or altered."),
     ALREADY_USED(Alert.CRITICAL,
             "Already used: this ticket was admitted before. Refuse entry and call a supervisor; "
                     + "it may be a copied ticket."),

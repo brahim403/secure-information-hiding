@@ -2,15 +2,22 @@ package tn.supcom.tessera.api;
 
 import org.junit.jupiter.api.Test;
 import tn.supcom.tessera.api.control.AssignmentRepository;
+import tn.supcom.tessera.api.control.EventRepository;
 import tn.supcom.tessera.api.control.IssuanceService;
 import tn.supcom.tessera.api.control.ScanService;
+import tn.supcom.tessera.api.control.TicketKeys;
 import tn.supcom.tessera.api.control.TicketRepository;
 import tn.supcom.tessera.api.domain.AdmissionResult;
 import tn.supcom.tessera.api.domain.Assignment;
+import tn.supcom.tessera.api.domain.Event;
 import tn.supcom.tessera.api.domain.Ticket;
 import tn.supcom.tessera.api.domain.TicketStatus;
 import tn.supcom.tessera.proof.Ed25519Signatures;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,10 +37,15 @@ class TicketFlowTest {
 
     private Ticket freshTicket() {
         TicketRepository repo = new TicketRepository();
-        issuance = new IssuanceService(repo);
+        TicketKeys keys = new TicketKeys();
+        issuance = new IssuanceService(repo, keys);
         AssignmentRepository assignments = new AssignmentRepository();
         assignments.assign(AGENT, new Assignment("evt-42", "GATE-B"));
-        scan = new ScanService(repo, assignments);
+        EventRepository events = new EventRepository();
+        events.save(new Event("evt-42", Map.of("slot-1", new Event.Slot(
+                Instant.parse("2026-06-01T17:00:00Z"), Instant.parse("2026-06-01T23:00:00Z")))));
+        Clock duringSlot = Clock.fixed(Instant.parse("2026-06-01T18:00:00Z"), ZoneOffset.UTC);
+        scan = new ScanService(repo, assignments, events, keys, duringSlot);
         return issuance.issue("organizer-1", "buyer-1", "evt-42", "GATE-B", "A-12", "slot-1");
     }
 
