@@ -84,9 +84,8 @@ SEC-AZ-03 demande un « motif générique » : **écart assumé**, tranché par 
 
 **D-11 — Clés des billets (`TicketKeys`).** L'émission signe avec la clé privée ; le
 scan n'utilise que la clé publique. Un test ArchUnit interdit tout autre appel à la
-clé privée. **Risque connu** : la paire est régénérée à chaque démarrage, donc un
-redémarrage rend invalides tous les billets émis avant. À remplacer par une clé
-persistante **avant toute démonstration**.
+clé privée. ~~Risque connu : la paire est régénérée à chaque démarrage.~~ Corrigé par D-14
+(issue #6).
 
 **D-12 — Créneaux et heure.** Un `Event` associe chaque créneau à une fenêtre
 [début, fin) ; le champ `slot` du billet la référence. `ScanService` reçoit une
@@ -100,3 +99,28 @@ Retour à l'organisateur propriétaire dans l'issue de gestion des événements.
 
 **Vérifié (issue #3)** : `mvn -B -ntp verify` → 108 tests verts sur Java 25
 (tests écrits d'abord : 11 échecs attendus avant les contrôles, 0 après).
+
+**D-14 — Clé de signature persistante (issue #6).** `TicketKeys` charge les clés
+depuis un keystore PKCS#12 créé avec `keytool` (outil du JDK, aucune dépendance
+ajoutée), configuré par trois propriétés système : `tessera.ticket.keystore.path`,
+`tessera.ticket.keystore.password`, `tessera.ticket.key.current`.
+- **Identifiant de clé = alias** : chaque billet porte le `kid` de la clé qui l'a
+  signé ; le scan cherche la clé publique par ce `kid`. Toutes les clés Ed25519 du
+  keystore vérifient, seule la clé courante signe → rotation sans invalider les
+  anciens billets. `kid` inconnu → `INVALID_SIGNATURE`.
+- **Refus par défaut** : keystore absent, mot de passe faux, alias absent, clé non
+  Ed25519 ou clé privée ne correspondant pas à son certificat → exception au
+  démarrage (bean créé dès le déploiement), jamais de clé générée en silence. Les
+  messages d'erreur ne contiennent jamais le mot de passe.
+- **Tests** : `TicketKeys.ephemeral()` (clé en mémoire, `kid` aléatoire) ; un test
+  ArchUnit interdit de l'appeler dans le code de production. Le constructeur
+  `IssuanceService(TicketRepository)`, qui générait sa propre clé, est supprimé.
+- **Pourquoi PKCS#12 et pas Elytron directement** : un keystore standard se lit
+  avec l'API Java seule et se teste sans serveur ; Elytron protège le mot de passe
+  (expression chiffrée, à valider sur WildFly 42).
+- **Limites** : les billets eux-mêmes restent en mémoire (PostgreSQL à venir), donc
+  un redémarrage réel les perd encore ; le test « redémarrage » recharge la clé depuis
+  le fichier en gardant le dépôt. La clé des jetons de connexion (`SigningKeyRing`,
+  module iam) est toujours régénérée au démarrage : hors périmètre, issue séparée.
+
+**Vérifié (issue #6)** : `mvn -B -ntp verify` → 120 tests verts sur Java 25.

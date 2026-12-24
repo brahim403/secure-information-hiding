@@ -4,6 +4,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tn.supcom.tessera.api.control.IssuanceService;
+import tn.supcom.tessera.api.control.TicketKeys;
 import tn.supcom.tessera.api.control.TicketRepository;
 import tn.supcom.tessera.api.domain.Ticket;
 import tn.supcom.tessera.proof.Ed25519Signatures;
@@ -28,7 +29,7 @@ class IssuanceResourceTest {
     @BeforeEach
     void setUp() {
         repository = new TicketRepository();
-        service = new IssuanceService(repository);
+        service = new IssuanceService(repository, TicketKeys.ephemeral());
         resource = new IssuanceResource();
         resource.issuanceService = service;
         resource.securityContext = loggedInAs("organizer-1", "ORGANIZER");

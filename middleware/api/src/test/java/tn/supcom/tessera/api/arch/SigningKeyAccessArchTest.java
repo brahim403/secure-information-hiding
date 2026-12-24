@@ -12,7 +12,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 /**
  * The ticket private key is used by issuance only (issue #3). The scan, the REST
  * resources and everything else may only use the public key, so a bug or a
- * compromise outside issuance cannot sign tickets.
+ * compromise outside issuance cannot sign tickets. Production keys always come
+ * from the key store, never from a throwaway in-memory key (issue #6).
  */
 @AnalyzeClasses(packages = "tn.supcom.tessera.api", importOptions = ImportOption.DoNotIncludeTests.class)
 public class SigningKeyAccessArchTest {
@@ -22,4 +23,9 @@ public class SigningKeyAccessArchTest {
             .that().doNotBelongToAnyOf(IssuanceService.class)
             .should().callMethod(TicketKeys.class, "signingKey")
             .because("only issuance may sign tickets; the scan only needs the public key (#3)");
+
+    @ArchTest
+    static final ArchRule production_never_uses_a_throwaway_key = noClasses()
+            .should().callMethod(TicketKeys.class, "ephemeral")
+            .because("a generated key dies with the process and kills every ticket on restart (#6)");
 }

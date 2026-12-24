@@ -40,6 +40,37 @@ $JBOSS_HOME/bin/jboss-cli.sh --connect --controller=remote+https://votre-hote:99
   --properties=infra/wildfly/cli/properties/default-host-prod.properties
 ```
 
+### Clé de signature des billets (obligatoire, issue #6)
+
+Sans elle, **le déploiement échoue** (refus par défaut : aucune clé n'est générée en
+silence). La clé Ed25519 vit dans un keystore PKCS#12 **hors du dépôt** (`*.p12` est
+ignoré par git), lisible seulement par l'utilisateur de WildFly :
+
+```
+keytool -genkeypair -alias tessera-ticket-2026a -keyalg Ed25519 -dname "CN=Tessera tickets" \
+  -validity 3650 -storetype PKCS12 -keystore /etc/tessera/ticket-keys.p12
+chmod 600 /etc/tessera/ticket-keys.p12      # propriétaire : l'utilisateur wildfly
+```
+
+L'alias est l'identifiant de clé (`kid`) écrit dans chaque billet : il doit être
+unique et ne jamais être réutilisé. Puis, dans jboss-cli :
+
+```
+/system-property=tessera.ticket.keystore.path:add(value=/etc/tessera/ticket-keys.p12)
+/system-property=tessera.ticket.key.current:add(value=tessera-ticket-2026a)
+/system-property=tessera.ticket.keystore.password:add(value="${ENC::...}")
+```
+
+Le mot de passe ne doit pas être écrit en clair dans `standalone.xml` : utiliser une
+expression chiffrée Elytron (`credential-store` + `expression=encryption`).
+**À valider sur WildFly 42** (non exécuté ici).
+
+**Rotation** : ajouter une nouvelle clé au **même** keystore (nouvel alias), puis
+pointer `tessera.ticket.key.current` dessus et redémarrer. Les billets signés avec
+l'ancienne clé restent valides tant qu'elle reste dans le keystore ; la retirer
+invalide ces billets (`INVALID_SIGNATURE`). **Sauvegarder le keystore** : le perdre
+invalide tous les billets émis.
+
 ## 4. Corrections apportées aux scripts CLI
 
 Voir `docs/DECISIONS.md` (D-01). En résumé, par rapport aux originaux :

@@ -30,11 +30,6 @@ public class IssuanceService {
         // for CDI proxying
     }
 
-    /** Issuance with its own fresh key pair (for tests that do not scan). */
-    public IssuanceService(TicketRepository repository) {
-        this(repository, new TicketKeys());
-    }
-
     public IssuanceService(TicketRepository repository, TicketKeys keys) {
         this.repository = repository;
         this.keys = keys;

@@ -60,7 +60,7 @@ class ScanAuthorizationTest {
         events = new EventRepository();
         events.save(new Event("evt-42", Map.of("slot-1", SLOT_1)));
         events.save(new Event("evt-99", Map.of("slot-1", SLOT_1)));
-        keys = new TicketKeys();
+        keys = TicketKeys.ephemeral();
         issuance = new IssuanceService(tickets, keys);
         scan = scanAt(NOW);
     }
@@ -320,7 +320,7 @@ class ScanAuthorizationTest {
 
     @Test
     void ticket_signed_with_another_key_is_refused() {
-        IssuanceService rogue = new IssuanceService(tickets, new TicketKeys());
+        IssuanceService rogue = new IssuanceService(tickets, TicketKeys.ephemeral());
         Ticket ticket = rogue.issue("organizer-1", "buyer-1", "evt-42", "GATE-B", "A-12", "slot-1");
         assignments.assign("agent-1", new Assignment("evt-42", "GATE-B"));
 
